@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Report Item - FindIt</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <div class="panel">
+      <h2>Report a lost or found item</h2>
+      <p class="hint">Give as many details as you can so the owner can be matched quickly.</p>
+
+      <form id="reportForm">
+        <div class="row">
+          <div>
+            <label>I...</label>
+            <select name="type" required>
+              <option value="lost">Lost an item</option>
+              <option value="found">Found an item</option>
+            </select>
+          </div>
+          <div>
+            <label>Category</label>
+            <select name="category" id="category" required></select>
+          </div>
+        </div>
+
+        <label>Item name</label>
+        <input name="title" placeholder="e.g. Black leather wallet" required />
+
+        <label>Description</label>
+        <textarea name="description" rows="3" placeholder="Color, brand, marks, contents..."></textarea>
+
+        <div class="row">
+          <div>
+            <label>Location</label>
+            <input name="location" placeholder="e.g. Library, 2nd floor" required />
+          </div>
+          <div>
+            <label>Date</label>
+            <input type="date" name="date" id="date" required />
+          </div>
+        </div>
+
+        <label>Photo link (optional)</label>
+        <input type="url" name="photo_url" placeholder="https://..." />
+
+        <p><button class="btn" type="submit">Submit Report</button></p>
+      </form>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    renderNav("report");
+
+    if (!getToken()) {
+      location.href = "login.html";
+    }
+
+    document.getElementById("date").value = new Date().toISOString().slice(0, 10);
+    loadCategoryOptions(document.getElementById("category"));
+
+    document.getElementById("reportForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target));
+      if (!body.photo_url) delete body.photo_url;
+      try {
+        await api("/items", { method: "POST", body: JSON.stringify(body) });
+        toast("Item reported successfully!", "success");
+        setTimeout(() => (location.href = "index.html"), 900);
+      } catch (err) { toast(err.message, "error"); }
+    });
+  </script>
+</body>
+</html>

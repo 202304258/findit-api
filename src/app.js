@@ -1,4 +1,5 @@
 require("dotenv").config();
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
@@ -12,7 +13,10 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.get("/", (req, res) => {
+// Ihain ang frontend (public folder)
+app.use(express.static(path.join(__dirname, "..", "public")));
+
+app.get("/api", (req, res) => {
   res.status(200).json({ message: "FindIt API is running" });
 });
 

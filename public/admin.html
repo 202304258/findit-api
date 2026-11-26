@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin - FindIt</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <div class="panel wide">
+      <h2>Admin Dashboard</h2>
+      <div class="tabs">
+        <button id="tabClaims" class="active">Claims</button>
+        <button id="tabItems">Items</button>
+      </div>
+
+      <div id="claimsView" class="table-wrap"></div>
+      <div id="itemsView" class="table-wrap" style="display:none"></div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    renderNav("admin");
+
+    const user = getUser();
+    if (!user || user.role !== "admin") {
+      toast("Admin access only", "error");
+      setTimeout(() => (location.href = "index.html"), 800);
+    }
+
+    const claimsView = document.getElementById("claimsView");
+    const itemsView = document.getElementById("itemsView");
+    const tabClaims = document.getElementById("tabClaims");
+    const tabItems = document.getElementById("tabItems");
+
+    function showTab(which) {
+      const c = which === "claims";
+      claimsView.style.display = c ? "block" : "none";
+      itemsView.style.display = c ? "none" : "block";
+      tabClaims.classList.toggle("active", c);
+      tabItems.classList.toggle("active", !c);
+    }
+    tabClaims.onclick = () => showTab("claims");
+    tabItems.onclick = () => showTab("items");
+
+    async function loadClaims() {
+      try {
+        const claims = await api("/claims");
+        if (!claims.length) { claimsView.innerHTML = '<p class="hint">No claims yet.</p>'; return; }
+        claimsView.innerHTML = `<table>
+          <tr><th>Item</th><th>Claimant</th><th>Proof</th><th>Contact</th><th>Status</th><th>Action</th></tr>
+          ${claims.map(c => `<tr>
+            <td>${esc(c.item ? c.item.title : "(deleted)")}</td>
+            <td>${esc(c.claimant_name)}</td>
+            <td>${esc(c.proof_description)}</td>
+            <td>${esc(c.contact_info)}</td>
+            <td><span class="badge ${c.status}">${c.status}</span></td>
+            <td>${c.status === "pending" ? `
+              <button class="btn ok small" data-act="approved" data-id="${c._id}">Approve</button>
+              <button class="btn danger small" data-act="rejected" data-id="${c._id}">Reject</button>` : esc(c.remarks || "-")}</td>
+          </tr>`).join("")}</table>`;
+        claimsView.querySelectorAll("button[data-act]").forEach(b =>
+          b.addEventListener("click", async () => {
+            const remarks = prompt("Remarks (optional):") || "";
+            try {
+              await api(`/claims/${b.dataset.id}`, { method: "PATCH", body: JSON.stringify({ status: b.dataset.act, remarks }) });
+              toast(`Claim ${b.dataset.act}`, "success");
+              loadClaims(); loadItems();
+            } catch (e) { toast(e.message, "error"); }
+          })
+        );
+      } catch (e) { claimsView.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+    }
+
+    async function loadItems() {
+      try {
+        const items = await api("/items");
+        if (!items.length) { itemsView.innerHTML = '<p class="hint">No items yet.</p>'; return; }
+        itemsView.innerHTML = `<table>
+          <tr><th>Title</th><th>Type</th><th>Location</th><th>Status</th><th>Action</th></tr>
+          ${items.map(i => `<tr>
+            <td>${esc(i.title)}</td>
+            <td><span class="badge ${i.type}">${i.type}</span></td>
+            <td>${esc(i.location)}</td>
+            <td>
+              <select data-status="${i._id}" style="width:auto">
+                ${["open", "claimed", "returned"].map(s => `<option value="${s}" ${i.status === s ? "selected" : ""}>${s}</option>`).join("")}
+              </select>
+            </td>
+            <td><button class="btn danger small" data-del="${i._id}">Delete</button></td>
+          </tr>`).join("")}</table>`;
+
+        itemsView.querySelectorAll("select[data-status]").forEach(s =>
+          s.addEventListener("change", async () => {
+            try {
+              await api(`/items/${s.dataset.status}/status`, { method: "PATCH", body: JSON.stringify({ status: s.value }) });
+              toast("Status updated", "success");
+            } catch (e) { toast(e.message, "error"); }
+          })
+        );
+        itemsView.querySelectorAll("button[data-del]").forEach(b =>
+          b.addEventListener("click", async () => {
+            if (!confirm("Delete this item?")) return;
+            try {
+              await api(`/items/${b.dataset.del}`, { method: "DELETE" });
+              toast("Item deleted", "success");
+              loadItems();
+            } catch (e) { toast(e.message, "error"); }
+          })
+        );
+      } catch (e) { itemsView.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+    }
+
+    if (user && user.role === "admin") { loadClaims(); loadItems(); }
+  </script>
+</body>
+</html>

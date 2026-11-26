@@ -5,35 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Login - FindIt</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    .role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+    .role-switch button {
+      border: 2px solid var(--border); background: #fff; border-radius: 12px; padding: 14px 10px;
+      font: inherit; font-weight: 600; cursor: pointer; color: var(--muted); transition: all .15s;
+    }
+    .role-switch button small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
+    .role-switch button.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    .role-switch button.admin.active { border-color: var(--ink); background: var(--ink); color: #fff; }
+    .role-switch button.admin.active small { color: #cbd5e1; }
+  </style>
 </head>
 <body>
   <header id="site-header"></header>
 
   <main>
     <div class="panel">
-      <div class="tabs">
+      <div class="role-switch">
+        <button id="roleUser" class="active">User<small>Student / Staff</small></button>
+        <button id="roleAdmin" class="admin">Admin<small>Security / Guidance</small></button>
+      </div>
+
+      <div class="tabs" id="authTabs">
         <button id="tabLogin" class="active">Login</button>
         <button id="tabRegister">Register</button>
       </div>
 
       <form id="loginForm">
-        <h2>Welcome back</h2>
+        <h2 id="loginTitle">Welcome back</h2>
         <label>Email</label>
         <input type="email" name="email" required />
         <label>Password</label>
         <input type="password" name="password" required />
-        <p><button class="btn" type="submit">Login</button></p>
+        <p><button class="btn" type="submit" id="loginBtn">Login as User</button></p>
       </form>
 
       <form id="registerForm" style="display:none">
-        <h2>Create an account</h2>
+        <h2>Create a user account</h2>
         <label>Full name</label>
         <input name="name" required />
         <label>Email</label>
         <input type="email" name="email" required />
         <label>Password</label>
         <input type="password" name="password" minlength="6" required />
-        <p class="hint">At least 6 characters.</p>
+        <p class="hint">At least 6 characters. Admin accounts are created by the system owner.</p>
         <p><button class="btn" type="submit">Register</button></p>
       </form>
     </div>
@@ -43,10 +59,14 @@
   <script>
     renderNav("login");
 
+    let role = "user";
     const loginForm = document.getElementById("loginForm");
     const registerForm = document.getElementById("registerForm");
+    const authTabs = document.getElementById("authTabs");
     const tabLogin = document.getElementById("tabLogin");
     const tabRegister = document.getElementById("tabRegister");
+    const roleUser = document.getElementById("roleUser");
+    const roleAdmin = document.getElementById("roleAdmin");
 
     function showTab(which) {
       const isLogin = which === "login";
@@ -55,20 +75,37 @@
       tabLogin.classList.toggle("active", isLogin);
       tabRegister.classList.toggle("active", !isLogin);
     }
+
+    function setRole(r) {
+      role = r;
+      roleUser.classList.toggle("active", r === "user");
+      roleAdmin.classList.toggle("active", r === "admin");
+      document.getElementById("loginBtn").textContent = r === "admin" ? "Login as Admin" : "Login as User";
+      document.getElementById("loginTitle").textContent = r === "admin" ? "Admin sign in" : "Welcome back";
+      // Walang self-register para sa admin
+      authTabs.style.display = r === "admin" ? "none" : "flex";
+      showTab("login");
+    }
+
+    roleUser.onclick = () => setRole("user");
+    roleAdmin.onclick = () => setRole("admin");
     tabLogin.onclick = () => showTab("login");
     tabRegister.onclick = () => showTab("register");
 
-    async function doLogin(email, password) {
-      const data = await api("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    async function doLogin(email, password, selectedRole) {
+      const data = await api("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password, role: selectedRole }),
+      });
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
-      location.href = "index.html";
+      location.href = data.user.role === "admin" ? "admin.html" : "index.html";
     }
 
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(loginForm));
-      try { await doLogin(f.email, f.password); }
+      try { await doLogin(f.email, f.password, role); }
       catch (err) { toast(err.message, "error"); }
     });
 
@@ -77,9 +114,12 @@
       const f = Object.fromEntries(new FormData(registerForm));
       try {
         await api("/auth/register", { method: "POST", body: JSON.stringify(f) });
-        await doLogin(f.email, f.password);
+        await doLogin(f.email, f.password, "user");
       } catch (err) { toast(err.message, "error"); }
     });
+
+    // Suportahan ang login.html#admin
+    if (location.hash === "#admin") setRole("admin");
   </script>
 </body>
 </html>

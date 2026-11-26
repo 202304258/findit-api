@@ -29,16 +29,25 @@ exports.register = async (req, res) => {
   }
 };
 
-// POST /auth/login
+// POST /auth/login   (body: email, password, role?)
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, role } = req.body;
 
     const user = await User.findOne({ email });
     if (!user) return res.status(401).json({ message: "Invalid email or password" });
 
     const match = await bcrypt.compare(password, user.password);
     if (!match) return res.status(401).json({ message: "Invalid email or password" });
+
+    if (role && user.role !== role) {
+      return res.status(403).json({
+        message:
+          role === "admin"
+            ? "This account is not an admin. Use the User login."
+            : "This is an admin account. Use the Admin login.",
+      });
+    }
 
     res.status(200).json({
       token: createToken(user),
